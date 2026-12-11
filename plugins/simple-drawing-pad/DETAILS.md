@@ -27,7 +27,7 @@ Everything the program saves is in one folder under your user profile, `C:\Users
 
 ## The browser board
 
-`skills/draw/assets/simple-drawing-pad.html` loads nothing from the network and stores nothing. Press and hold while moving to draw (on a trackpad: click and drag, or double-tap and drag); a thicker pen is easier. With a pen, a resting palm does not draw. Undo is Ctrl+Z, redo Ctrl+Y or Ctrl+Shift+Z (⌘Z and ⇧⌘Z on a Mac). Before a reload or closing the tab would lose a drawing, the browser asks first.
+`skills/draw/assets/simple-drawing-pad.html` loads nothing from the network and stores nothing. Press and hold while moving to draw (on a trackpad: click and drag, or double-tap and drag); a thicker pen is easier. With a pen, a resting palm does not draw. Undo is Ctrl+Z, redo Ctrl+Y or Ctrl+Shift+Z (⌘Z and ⇧⌘Z on a Mac); the toolbar has an Undo and a Redo button for a phone or tablet without a keyboard. Before a reload or closing the tab would lose a drawing, the browser asks first.
 
 - **Copy** puts a PNG of the whole drawing, also ink outside the current window, on the clipboard through the browser; you paste it into the chat. **Save picture** saves the same PNG through the browser's normal download (usually in Downloads). Where the browser blocks either one, the board shows the picture instead, to long-press (or right-click) and copy or save, or to take a screenshot of.
 - **Claude Code on macOS or Linux** (or Windows without the helper): Claude opens the board in its browser pane, or in your default browser. In the pane, say "done" when you finish and Claude takes a screenshot of it. In a browser, click Copy and paste into the chat, or drag the saved PNG from your Downloads folder into the chat.
@@ -59,6 +59,11 @@ Run the skill `simple-drawing-pad:draw`. Arguments: $ARGUMENTS
 
 0.7.9 is the version in the Claude directory. The versions after it, newest first.
 
+- **0.10.0: the toolbar in tablet mode, and Redo on the board.**
+  - Tablet mode: the cursor is kept in the window, toolbar included, while the pen is near, so the toolbar's tooltips can be reached; a pen tap on the toolbar does nothing; moving the mouse or trackpad while the pen rests frees the cursor.
+  - The browser board has a Redo button next to Undo, so a phone or tablet without a keyboard can take back an Undo, also the Undo of a Clear. Ctrl+Y and Ctrl+Shift+Z still redo.
+
+  0.10.0 changes the helper program, so on a computer with a locally built helper the plugin's check reports `update-available` once; the Store version updates itself once the new package is certified.
 - **0.9.9: the helper from the Microsoft Store, and the mouse draws in tablet mode too.**
   - Two ways to the same program. `/simple-drawing-pad:install` now installs the Microsoft Store version by default (signed by Microsoft, installed and updated by Windows; `winget` or the Store page, then you open the program once from the Start menu), and `/simple-drawing-pad:install local` builds it on your PC as before. The check counts a running helper whichever program it is, names the Store version in its report, asks you to open the Store version once when it is installed but not running, and shows the update notice only for a local build. `/simple-drawing-pad:uninstall` removes both. The session-start question, the install command, the draw skill and the READMEs say so; the listing says the helper comes from the Store or is built from the included source. The Store version is the way out of Smart App Control, which blocks an unsigned local build.
   - The mouse draws in tablet mode too. A Wintab driver can stay installed with no tablet attached (an old driver left behind); the board then opened in tablet mode and ignored the mouse, so nothing could be drawn. Now the mouse draws while the pen is away from the tablet (its own mouse messages are skipped, so a pen stroke is not drawn twice), and the cursor is kept on the sheet only while the pen is near, so the mouse can reach the toolbar. Under the width buttons 1-5 the bar shows a short line as thick as the line each draws; the chosen width's line is in the pen colour (grey with the eraser on), the others pale.

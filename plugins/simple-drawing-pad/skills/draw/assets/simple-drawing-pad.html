@@ -81,6 +81,7 @@
   <span class="sep"></span>
   <button id="grid"><span class="ic">▦</span> <span class="tx" data-i18n="grid"></span></button>
   <button id="undo"><span class="ic">↶</span> <span class="tx" data-i18n="undo"></span></button>
+  <button id="redo"><span class="ic">↷</span> <span class="tx" data-i18n="redo"></span></button>
   <button id="clear"><span class="ic">🗑</span> <span class="tx" data-i18n="clear"></span></button>
   <button id="copy"><span class="ic">📋</span> <span class="tx" data-i18n="copy"></span></button>
   <button id="save"><span class="ic">💾</span> <span class="tx" data-i18n="save"></span></button>
@@ -100,7 +101,7 @@
 const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || '');
 const touch = matchMedia('(pointer: coarse)').matches; // a finger is the main pointer (phone, tablet): no keyboard shortcuts in messages
 const K = isMac ? {undo: '⌘Z', redo: '⇧⌘Z', paste: '⌘V'} : {undo: 'Ctrl+Z', redo: 'Ctrl+Y', paste: 'Ctrl+V'};
-const L = { pen: 'Pen', eraser: 'Eraser', thin: 'thin', medium: 'medium', thick: 'thick', grid: 'Grid', undo: 'Undo',
+const L = { pen: 'Pen', eraser: 'Eraser', thin: 'thin', medium: 'medium', thick: 'thick', grid: 'Grid', undo: 'Undo', redo: 'Redo',
   clear: 'Clear', copy: 'Copy', save: 'Save picture', full: 'Full screen', exitFull: 'Exit full screen', close: 'Close',
   cleared: 'Cleared. Undo brings it back.',
   hintDone: 'Draw, then tell Claude "done" (in a normal browser window, take a screenshot and attach it).',
@@ -127,10 +128,10 @@ const L = { pen: 'Pen', eraser: 'Eraser', thin: 'thin', medium: 'medium', thick:
   sendFail: 'Sending did not work here. Use Copy, or take a screenshot and attach it.',
   sendWait: 'Too many sends in a row. Wait a moment, then ' + (touch ? 'tap' : 'click') + ' Send to Claude again.',
   tSend: 'Send the picture to Claude (it is stored with this board)',
-  tPen: 'Pen (P)', tEraser: 'Eraser (E). The back end of a pen also erases.', tGrid: 'Grid (G)', tUndo: 'Undo (' + K.undo + '). Redo: ' + K.redo,
+  tPen: 'Pen (P)', tEraser: 'Eraser (E). The back end of a pen also erases.', tGrid: 'Grid (G)', tUndo: 'Undo (' + K.undo + ')', tRedo: 'Redo (' + K.redo + ')',
   tClear: 'Clear the whole drawing (Undo brings it back)', tCopy: 'Copy the picture, then paste it into the chat (C)', tSave: 'Save the picture as a PNG file', tFull: 'Full screen (F): bigger board' };
 document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = L[el.dataset.i18n]);
-const tips = {send: 'tSend', pen: 'tPen', eraser: 'tEraser', grid: 'tGrid', undo: 'tUndo', clear: 'tClear', copy: 'tCopy', save: 'tSave', full: 'tFull'};
+const tips = {send: 'tSend', pen: 'tPen', eraser: 'tEraser', grid: 'tGrid', undo: 'tUndo', redo: 'tRedo', clear: 'tClear', copy: 'tCopy', save: 'tSave', full: 'tFull'};
 for (const [id, k] of Object.entries(tips)) document.getElementById(id).title = L[k];
 // the compact toolbar hides the words, so every button keeps an accessible name, and the size buttons a tooltip with their key (1, 2, 3)
 document.querySelectorAll('#bar button').forEach(b => { const t = b.querySelector('.tx'); if (t) { b.setAttribute('aria-label', t.textContent); if (!b.title) b.title = t.textContent; } });
@@ -271,6 +272,8 @@ function redo() {
   strokes.push(s); cur = null; redraw(); changed();
 }
 $('undo').onclick = undo;
+// a button too, so a phone or tablet without a keyboard can take back an Undo (or an Undo of Clear)
+$('redo').onclick = redo;
 // Clear asks nothing (a sandboxed frame may refuse confirm() without a word); it can be undone instead
 $('clear').onclick = () => {
   if (!hasInk()) return;
