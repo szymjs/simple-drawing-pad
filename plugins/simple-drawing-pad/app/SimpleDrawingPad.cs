@@ -93,6 +93,11 @@ namespace SimpleDrawingPadApp
         [DllImport("user32.dll")] public static extern IntPtr GetMessageExtraInfo();
         [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int processId);
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MSG { public IntPtr hwnd; public int message; public IntPtr wParam, lParam; public uint time; public int ptX, ptY; }
+        [DllImport("user32.dll")] public static extern bool PeekMessage(out MSG msg, IntPtr hWnd, int filterMin, int filterMax, uint remove);
+        public const uint PM_REMOVE = 0x1;
+        public const int WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONDBLCLK = 0x0203;
         // mouse messages that Windows made from a pen or touch carry this signature in GetMessageExtraInfo
         public static bool FromPenOrTouch() { return (GetMessageExtraInfo().ToInt64() & 0xFFFFFF00) == 0xFF515700; }
         [DllImport("shcore.dll")] public static extern int SetProcessDpiAwareness(int value);
@@ -154,7 +159,7 @@ namespace SimpleDrawingPadApp
         public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "simple-drawing-pad");
     }
 
-    class BoardForm : Form
+    class BoardForm : Form, IMessageFilter
     {
         public const int SheetW = 1600, SheetH = 1000;
         readonly Bitmap sheet = new Bitmap(SheetW, SheetH, PixelFormat.Format32bppArgb);
@@ -185,6 +190,12 @@ namespace SimpleDrawingPadApp
         // attached (an old driver left behind), so the mouse draws too, but only while the pen is away: a pen moves the
         // system cursor as well, and its mouse messages would draw every stroke twice
         bool penNear;
+        bool penContact;     // the newest packet had the tip on the tablet
+        int lastPacketTick;  // Environment.TickCount of the newest packet
+        Point lastMouseAt;   // where the cursor was at the previous mouse move (Windows also sends moves that move nothing)
+        // a mouse or trackpad that moves while the pen sends nothing for this long frees the cursor (a pen resting on
+        // the tablet stays in range, and kept the cursor in the window until it was lifted away)
+        const int PenQuietMs = 250;
         bool MouseDraws { get { return ctx == IntPtr.Zero || (!penNear && !Native.FromPenOrTouch()); } }
         int maxPressure = 1023;
         public string SavedPath;
@@ -231,6 +242,7 @@ namespace SimpleDrawingPadApp
             sheetG.SmoothingMode = SmoothingMode.AntiAlias;
             sheetG.Clear(Color.White);
             BuildBar();
+            Application.AddMessageFilter(this);
         }
 
         void BuildBar()
@@ -258,7 +270,7 @@ namespace SimpleDrawingPadApp
                 "Shift+Enter: the same, after asking where to save an extra copy (Save as).");
             x = AddButton("Esc: cancel", x, delegate { cancelled = true; Close(); });
             status.AutoSize = true; status.Location = new Point(x + 12, 15); status.ForeColor = Color.DimGray;
-            hint.ShowAlways = true;   // in tablet mode the cursor is kept on the sheet, so the tooltip shows when the board is inactive
+            hint.ShowAlways = true;   // the tooltips also show while the board is inactive
             bar.Controls.Add(status);
             UpdateStatus();
         }
@@ -302,7 +314,7 @@ namespace SimpleDrawingPadApp
         }
 
         // short text; the explanation is in the tooltip. Shift+Enter is named here and not only in the Enter button's
-        // tooltip: in tablet mode the cursor is kept on the sheet, so no tooltip is reachable
+        // tooltip, so it is seen without hovering over the button
         void UpdateStatus()
         {
             FitStatus();
@@ -413,12 +425,14 @@ namespace SimpleDrawingPadApp
             bool side = (p.pkButtons & 0x6) != 0;                       // either side button held = eraser
             if (side != sideEraser || tip != tipEraser) { sideEraser = side; tipEraser = tip; UpdateStatus(); }
             penAt = new PointF(x, y); hover = true;
+            lastPacketTick = Environment.TickCount;
             // contact = the driver's own tip switch (its click threshold); drivers without it: any pressure
             bool tipDown = (p.pkButtons & 1) != 0;
             if (tipDown) tipBitSeen = true;
             bool inRange = (p.pkStatus & Wintab.TPS_PROXIMITY) == 0;
             if (inRange) PenArrived(); else PenLeft();
             bool contact = inRange && (tipBitSeen ? tipDown : pr > 0.01f);
+            penContact = contact;
             if (contact)
             {
                 // never join across a gap: lost packets or a pause in the packets (the pen was lifted) start a new stroke
@@ -452,8 +466,9 @@ namespace SimpleDrawingPadApp
             Invalidate(SheetToScreen(RectangleF.FromLTRB(Math.Min(a.X, b.X) - m, Math.Min(a.Y, b.Y) - m, Math.Max(a.X, b.X) + m, Math.Max(a.Y, b.Y) + m)));
         }
 
-        // the cursor is kept on the sheet while the pen is near (a pen tap can never hit the toolbar), and freed when
-        // the pen leaves, so the mouse can reach the toolbar and other windows
+        // the cursor is kept in the window (sheet and toolbar) while the pen is near, so a pen tap never lands in another
+        // window, and freed when the pen leaves, so the mouse can reach other windows. The toolbar is inside the clip so
+        // its tooltips can be reached; a pen tap there is ignored (PreFilterMessage), so it cannot press a button.
         void PenArrived()
         {
             if (penNear) return;
@@ -465,8 +480,53 @@ namespace SimpleDrawingPadApp
         {
             if (!penNear) return;
             penNear = false; hover = false;
+            penContact = false;
             Native.ClipCursor(IntPtr.Zero);
             Invalidate(lastCursorRect);
+        }
+
+        // packets Wintab has posted but the message loop has not handled yet: handled now, so that a mouse message
+        // is judged on the pen's newest state (the driver may post the packet and the click at the same moment)
+        void TakePendingPackets()
+        {
+            if (ctx == IntPtr.Zero || !IsHandleCreated) return;
+            Native.MSG msg;
+            while (ctx != IntPtr.Zero && Native.PeekMessage(out msg, Handle, Wintab.WT_PACKET, Wintab.WT_PACKET, Native.PM_REMOVE))
+            {
+                Wintab.PACKET p = new Wintab.PACKET();
+                if (Wintab.WTPacket(msg.lParam, (uint)msg.wParam.ToInt64(), ref p)) OnPen(p);
+            }
+        }
+        bool OnToolbar(IntPtr hWnd)
+        {
+            for (Control c = Control.FromHandle(hWnd); c != null; c = c.Parent) if (c == bar) return true;
+            return false;
+        }
+        // tablet mode only. Runs before the board or its buttons see a mouse message.
+        public bool PreFilterMessage(ref Message m)
+        {
+            if (ctx == IntPtr.Zero || Form.ActiveForm != this) return false;
+            if (m.Msg == Native.WM_LBUTTONDOWN || m.Msg == Native.WM_LBUTTONDBLCLK)
+            {
+                // a pen tap on the toolbar: dropped (the pen draws on the sheet wherever the cursor is). The mouse and
+                // the trackpad press the buttons as usual.
+                if (!OnToolbar(m.HWnd)) return false;
+                if (Native.FromPenOrTouch()) return true;   // read first: PeekMessage below changes it
+                TakePendingPackets();
+                return penContact;
+            }
+            if (m.Msg == Native.WM_MOUSEMOVE && penNear)
+            {
+                // the cursor moved while the pen sent nothing: a mouse or trackpad moved it, so it is freed and the
+                // mouse draws until the pen moves again (its next packet keeps the cursor in the window again)
+                Point at = Cursor.Position;
+                if (at == lastMouseAt) return false;
+                lastMouseAt = at;
+                if (Native.FromPenOrTouch()) return false;   // read first: PeekMessage below changes it
+                TakePendingPackets();
+                if (penNear && !penContact && unchecked(Environment.TickCount - lastPacketTick) > PenQuietMs) PenLeft();
+            }
+            return false;
         }
 
         // ---------- mouse (no Wintab, or the pen is away from the tablet)
@@ -568,7 +628,7 @@ namespace SimpleDrawingPadApp
         // ---------- focus: whole tablet only while this window is active
         void ClipToWindow()
         {
-            Rectangle r = RectangleToScreen(SheetRect()); // only the sheet: a pen tap can never hit the toolbar
+            Rectangle r = RectangleToScreen(ClientRectangle); // the sheet and the toolbar, not the title bar or the borders
             Native.RECT rc = new Native.RECT(); rc.Left = r.Left; rc.Top = r.Top; rc.Right = r.Right; rc.Bottom = r.Bottom;
             Native.ClipCursor(ref rc);
         }
@@ -638,6 +698,7 @@ namespace SimpleDrawingPadApp
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             Native.ClipCursor(IntPtr.Zero);
+            Application.RemoveMessageFilter(this);
             try { Save(); }
             catch (Exception ex)
             {
@@ -656,6 +717,7 @@ namespace SimpleDrawingPadApp
                     sent, saveAsFailed, saveAsFailReason, SavedPath), "Simple Drawing Pad", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 saveAsFailed = null; saveAsFailReason = null;
             }
+            if (e.Cancel) Application.AddMessageFilter(this);
             if (!e.Cancel && ctx != IntPtr.Zero) { Wintab.WTClose(ctx); ctx = IntPtr.Zero; }
             base.OnFormClosing(e);
         }

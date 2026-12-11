@@ -48,7 +48,7 @@ On Windows the pen window is a small helper program with a pencil icon by the cl
 | Shift+Enter | the same, after asking where to save a copy (Pictures by default). That copy is yours to keep; Pictures may be a OneDrive folder, which then syncs it. If the copy cannot be written, the drawing is still copied to the clipboard and a message names the path that failed |
 | Esc | cancel: nothing is copied and nothing is saved |
 
-An empty sheet is never copied. In tablet mode the pointer stays inside the sheet while the pen is near the tablet, so the whole tablet maps to the sheet; lift the pen out of the tablet's range and the mouse is free again, draws too, and reaches the toolbar. If the shortcut collides with a letter on your keyboard layout, change it from the tray menu ("Change shortcut").
+An empty sheet is never copied. In tablet mode the whole tablet maps to the sheet, and the pointer stays inside the window (sheet and toolbar) while the pen is near the tablet, so a pen tap never lands in another window; hovering over the toolbar shows its tooltips, and a pen tap there does nothing. The mouse or trackpad clicks the toolbar buttons; lift the pen out of the tablet's range, or just move the mouse or trackpad while the pen lies still, and the pointer is free again and the mouse draws too. If the shortcut collides with a letter on your keyboard layout, change it from the tray menu ("Change shortcut").
 
 ## Requirements
 
