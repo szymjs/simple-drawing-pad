@@ -15,8 +15,8 @@ About ten minutes on a Windows PC with the plugin installed.
    On a PC where Smart App Control blocks the unsigned build, test the Store version instead (step 9) and skip step 8.
 3. Press Ctrl+Alt+D, draw a few strokes: the grey status text on the bar ends with `Shift+Enter: save as`. At a display
    scale of 125% or more the text is shorter (without the colour name, then without `width n/5`), and it still ends
-   with `Shift+Enter: save as`. (In tablet mode the cursor stays on the sheet while the pen is near; move the pen away
-   to reach the Enter button's tooltip with the mouse.)
+   with `Shift+Enter: save as`. Hover over the Enter button (with the pen, mouse or trackpad): its tooltip names
+   Shift+Enter. In tablet mode this works with the pen near the tablet too (step 7c).
 4. Press **Shift+Enter**. A Save as dialog opens in Pictures with a name like `drawing_20261009_120000.png`.
    Save it. The window closes. Then:
    - the saved file opens as a picture,
@@ -31,6 +31,16 @@ About ten minutes on a Windows PC with the plugin installed.
 7a. Mouse in tablet mode (a PC with a Wintab driver; with no tablet attached the bar still says `tablet`): the mouse
    draws, and reaches the toolbar buttons. With a tablet: a pen stroke is drawn once, not twice, and the mouse does
    not draw while the pen hovers over the tablet.
+7c. Cursor in tablet mode, with a tablet (e.g. Wacom Intuos), on a PC with a mouse and on a laptop with a trackpad:
+   - Pen hovering over the tablet: the cursor cannot leave the board window, but it reaches the toolbar; hovering over
+     the Enter button shows its tooltip.
+   - Pen hovering so that the cursor is over a toolbar button, then a tap: a line is drawn on the sheet as usual, and
+     no button is pressed (the window stays open, the colour and width do not change).
+   - Pen lying still on the tablet, then move the mouse or trackpad: the cursor leaves the window (other windows,
+     the taskbar) and a click on Enter with the mouse or trackpad closes the board as usual. Report it if the cursor
+     stays in the window: some drivers keep sending the pen's position while it lies still.
+   - Move the pen again: the cursor is back in the window and the pen draws; the mouse stops drawing.
+   - Pen drawing is unchanged: strokes, pressure, eraser (back end or side button), whole tablet on the sheet.
 7b. Without a keyboard (Store version): Start menu > Simple Drawing Pad, or Open in the Store: the board opens, with
    the helper not running and with it already running. One click or tap on the tray icon opens the board. After a
    restart and sign-in, the helper is in the notification area and no board has opened by itself.
